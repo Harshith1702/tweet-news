@@ -1,4 +1,4 @@
-# tweet desk
+# tweet news
 
 Private, token-gated web app. Press Run, copy tweets, press Refresh for new ones.
 
