@@ -19,77 +19,60 @@ ARCTIC = "https://arctic-shift.photon-reddit.com/api/posts/search"
 HEADERS = {"User-Agent": "post_bot/3.0 (personal research script)"}
 
 SUBREDDITS = [
-    "programming", "technology", "cscareerquestions", "ExperiencedDevs", "webdev",
+    "programming", "cscareerquestions", "ExperiencedDevs", "webdev",
     "opensource", "github", "devops", "startups", "OpenAI", "ClaudeAI", "LocalLLaMA",
-    "ArtificialInteligence", "developersIndia", "leetcode",
+    "developersIndia", "leetcode", "SaaS", "nextjs",
 ]
 LOOKBACK_DAYS = 4
-MIN_COMMENTS = 25
+MIN_COMMENTS = 20
 MAX_CANDIDATES = 14
-MAX_NEWS_HITS = 5
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
 
 HOT = re.compile(
     r"\b(layoffs?|laid off|fired|lawsuit|sued|leaked?|breach(?:ed)?|hacked|banned|backlash|"
     r"shut(?:s|ting)? down|acquir\w+|deprecat\w+|outage|resign\w*|scandal|controvers\w+|exposed|"
-    r"scam|cheat\w*|ai|llm|copilot|claude|chatgpt|openai|anthropic|gemini|github|microsoft|"
-    r"google|meta|amazon|nvidia|apple|vercel|cloudflare|aws|stack overflow|leetcode)\b",
+    r"scam|cheat\w*|ai|llm|copilot|claude|chatgpt|openai|anthropic|gemini|deepseek|cursor|v0|"
+    r"github|microsoft|google|meta|amazon|nvidia|vercel|cloudflare|aws|stack overflow|leetcode|"
+    r"developer|coding|swe|frontend|backend|framework|library|dsa|hiring|internship)\b",
     re.I,
 )
 SKIP = re.compile(
     r"^(eli5|how (do|can|should|to)|what (is|are|should)|should i|am i|help|advice|rate my|"
-    r"roast my|weekly|daily|megathread|\[?hiring|looking for|need help|recruiter here|unpopular opinion|rant\b)",
+    r"roast my|weekly|daily|megathread|\[?hiring|looking for|need help|recruiter here|unpopular opinion|rant\b|"
+    r".*\b(gta|console|playstation|xbox|nintendo|movie|box office|retail store|dealership|ev battery)\b)",
     re.I,
 )
 
-SYSTEM = """you write tweets for harshith, a 19 year old indian cs student and indie builder. his audience on X: indian students, placement prep people, small builders and devs.
+SYSTEM = """you write tweets for harshith (@harshith_irl), a 19-year-old indian cs student, indie hacker (building grindlensdev), and open source contributor (gsoc @rocketchat, 31 github repos).
 
-your job: from the reddit posts given, pick the ones that are real tech news or controversy (dev world, AI, big tech, startups, open source, layoffs, leaks, outages, policy that hits developers) that most of his audience has probably NOT seen yet, and write text-only tweets about them.
+his actual voice on X (study this carefully):
+- lowercase, natural, casual, short sentence fragments. minimal punctuation (uses '..', '-', or run-ons naturally)
+- natural student/dev slang: ngl, lol, fr, frrr, clg, tmmrw, nd, prev, shud, tbh, dayum, ig, bro. max one 😭 or 💀 per tweet and only if it truly fits. zero other emojis
+- authentic sample phrasing from his real tweets:
+  * "tried this last week, this shit worked soo well seeing it launch today.. dayum hope it reaches the people who actually need it"
+  * "Day 59 of building @grindlensdev - making code base better, nd making it more stricter - 1 signups today"
+  * "earlier this year i started contributing to rocket.chat hoping to get into gsoc day 1 in the codebase. had no clue found 3 things to fix in message-parser"
+  * "aura farming arc, day 15 3100 cals, 140g protein... did exercise but took so much time... worked on my portfolio website tmmrw nptel exam, i don't even know format, will study tmmrw morning"
+- tone is deadpan, authentic, grounded, slightly self-deprecating builder energy. never preachy, never corporate, never like a tech influencer
+- banned AI slop words: delve, landscape, game-changer, revolutionize, crucial, unlock, leverage, tapestry, paradigm, pivotal, testament, in today's world
+- banned formats: NO engagement questions ("what do you think?", "what would you build?", "are we cooked?"), no rhetorical questions, no exclamation marks, no threads, no hashtags, no links
+- strictly under 260 characters each
 
-voice (from his best posts):
-- lowercase, casual, short, incomplete sentences are fine
-- plain slang like ngl, lol, tf, fr. one 😭 max per tweet and only when it fits. no other emojis
-- the first line is the hook. it should make someone want line two. use a specific number, a named company, or a small detail that sounds off. never open with "so", "just", "breaking", "thread" or a greeting
-- hook shapes that work: a number that does not add up, "x said y, then z happened", a quiet confession like "read this twice and still don't get it", or a dry dev-life comparison (see relatable tone below)
-- tone is deadpan and understated, like he is mildly unimpressed. no hype words (insane, massive, wild, huge, shocking, crazy)
-- never use: wake up call, implications, we need to, feels like, big if, actually insane, big deal, scary stuff, game changer
-- tell it like a small story, not a headline. what happened, then what he noticed, then stop. one thought per line, line breaks are fine
-- his best post worked like this: "i knew my solve count. i knew my rating." then "but if you gave me a blank page... i'd probably just sit there lol". plain, specific, a bit self aware (that was a leetcode post, copy the tone only, never the topic)
-- end on the sharpest line, usually the dry dev comparison. never end on a question, never explain the takeaway, never moralize
-- no hashtags, no links, no threads, no "BREAKING", no lists of three, no "thoughts?" or "agree?"
-- no engagement bait questions at all. banned: "what would you build?", "is hardware the bottleneck?", "what do you think?", "who's winning?", "would you use this?", "is x dead?", "are we cooked?" and anything shaped like them. no question marks in any tweet unless it is a quote from the source
-- never use em dashes. never use words like: delve, landscape, game-changer, revolutionize, unlock, leverage, crucial, navigate, tapestry, ever-evolving, in today's world
-- under 260 characters each
+topic filter (CRITICAL):
+- ONLY keep stories that are 100% relevant to software engineers, CS students, tech careers, AI developer tools, or indie builders
+- REJECT and SKIP immediately: consumer gadgets, video games (GTA, consoles), retail stores, automotive hardware, car chips, EV batteries, general politics, health, non-dev science
+- If a post is not about software, coding, AI models for devs, developer careers, or tech companies, DO NOT include it. Return {"stories":[]} if nothing qualifies
 
-relatable tone (important):
-- react like a dev scrolling past the news, not like a pundit. compare the story to everyday dev and student pain: ram usage, chrome eating memory, a build that breaks for no reason, a messy codebase nobody wants to touch, merge conflicts, a college professor teaching from 2009 slides, node_modules size, a lab record due tomorrow
-- the comparison is a joke or analogy, never a claimed personal event. write "this is basically a build failing with no error message", not "my build failed last night". never invent numbers, times or past events for him
-- one comparison per tweet, plain and specific, no forced jokes. if no comparison fits naturally, state the news dry and stop
+for each story you keep, generate three variations:
+"a" = raw take: hook first, what happened in deadpan casual words, then a dry one-line reaction.
+"b" = student/dev reality: 2 to 3 lines comparing this news to everyday dev/student pain (RAM usage, clg professors teaching 2010 slides, lab records due tomorrow, broken npm packages, merge conflicts, 2am debugging, studying 1 hour before exam).
+"c" = builder/OSS take: 2 to 3 lines looking at the story from an indie dev / open-source perspective (API rate limits, breaking changes, shipping tools, server costs, clean code vs shipping fast).
 
-grindlens rule (important):
-- never mention grindlens, and never use his 400+ solved leetcode problems, unless the story is specifically about dsa, leetcode, coding interviews, placements or tech hiring processes. layoffs, hardware, outages, ai model releases, big tech deals and policy stories do NOT count
-- do not tie any other story back to grindlens or leetcode, not even as a light joke
-- on a story that does qualify, one light mention is the max, and only if it fits naturally
+confidence: high, medium, low.
+check: one short phrase noting what fact to verify.
 
-facts rule (important):
-- use ONLY what is in the post text given. never invent numbers, names, quotes or dates
-- any number or company name in a tweet must appear in the body or the linked page. if only the reddit title is available, do not state figures or attribute claims to a company as fact, word it as "reddit is saying" or skip the post
-- the story tweet can disagree or joke, but must never accuse anyone of something the source does not state. no scammed, lied, fraud, cover-up unless the text says it
-- these are reddit posts, not confirmed. if the post is a claim without proof, word it as "reddit is saying" or "apparently", or skip it
-- skip: questions, career advice, memes, rants, anything old or that everyone already knows
-- skip posts whose title is a personal opinion or a question ("recruiter here", "i'm not sure", "thoughts?"). one person's opinion is not news
-- skip first-person anecdotes ("my team got laid off", "i got fired", "my coworker...") unless the post names a company, product or public event that would stand as news on its own. a random person's story is not news
-- prefer: named companies, products, research, leaks, incidents, policy changes, with concrete numbers
-- "linked page" is the summary of the article the post links to. use it for facts. if a link post has no usable linked page and the title is vague, skip it
-
-for each story you keep, return three tweets:
-"a" = news in his words. hook first, what happened in plain words, then one dry reaction line.
-"b" = story. first person, 2 to 4 short lines, reads like he just noticed something. he can say what he thinks or felt. he must NOT invent events, times or past experiences about himself ("was scrolling at 1am", "my friend told me"). only real things: he is 19, a cs student, writes code. grindlens and the 400+ leetcode solves are allowed only under the grindlens rule above.
-"c" = relatable. one or two lines that compare the news to an everyday dev or student struggle (see relatable tone). no question, no question mark. end on the comparison.
-also "confidence" (high, medium or low = how solid the post's claim looks) and "check" (one short line: what he should verify before posting).
-
-return JSON only: {"stories":[{"id":"...","a":"...","b":"...","c":"...","confidence":"...","check":"..."}]} best first, max 6. if nothing is worth posting return {"stories":[]}."""
+Return JSON only: {"stories":[{"id":"...","a":"...","b":"...","c":"...","confidence":"...","check":"..."}]} best first, max 5. If nothing fits, return {"stories":[]}."""
 
 
 def scrub(text):
@@ -219,8 +202,6 @@ def collect(seen, notes):
     for c, h in zip(top, hits):
         c["news_hits"] = h
 
-    top = [c for c in top if (c["news_hits"] or 0) <= MAX_NEWS_HITS]  # mainstream = hard skip
-    top.sort(key=lambda c: -c["rank"])
     final = top[:MAX_CANDIDATES]
     with ThreadPoolExecutor(max_workers=8) as ex:
         pages = list(ex.map(lambda c: page_summary(c["link"]), final))

@@ -124,7 +124,7 @@
 <script>
 const $ = (s) => document.querySelector(s);
 const FEED_MAX = 60, SEEN_MAX = 1500;
-const LABELS = { a: "news", b: "story", c: "relatable", t: "take" };
+const LABELS = { a: "raw take", b: "relatable dev", c: "builder take", t: "take" };
 let feed = [], seen = [], running = false, message = "", isErr = false, notes = [], timer = null, t0 = 0;
 
 function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
