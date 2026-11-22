@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>tweet desk</title>
+<style>
+  :root {
+    --bg: #0f0e0c; --surface: #171613; --line: #2a2823;
+    --text: #e9e5da; --dim: #8a8577; --accent: #9c8a5e; --on-accent: #14120d; --warn: #c27b6e;
+    --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f1ea; --surface: #fbf9f4; --line: #dcd6c8;
+      --text: #1d1b17; --dim: #6f6a5d; --accent: #7d6d44; --on-accent: #fbf9f4; --warn: #a2483a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--sans); }
+  .hidden { display: none !important; }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 0 20px 90px; }
+
+  header { display: flex; align-items: baseline; gap: 18px; position: sticky; top: 0; z-index: 5;
+    background: var(--bg); padding: 18px 0 14px; border-bottom: 1px solid var(--line); }
+  h1 { font: 600 20px var(--serif); margin: 0; letter-spacing: .2px; }
+  .spacer { flex: 1; }
+  button { font: inherit; cursor: pointer; color: var(--text); background: none; border: 0; padding: 0; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+  .link { color: var(--dim); font-size: 13px; }
+  .link:hover { color: var(--text); }
+  .run { background: var(--accent); color: var(--on-accent); font-weight: 600; padding: 8px 20px; border-radius: 6px; align-self: center; }
+
+  .status { color: var(--dim); font-size: 13px; margin: 14px 0 0; min-height: 20px; }
+  .status.err { color: var(--warn); }
+  .notes { color: var(--dim); font-size: 12px; margin: 2px 0 0; word-break: break-word; opacity: .8; }
+
+  .batch { margin: 38px 0 6px; color: var(--dim); font-size: 12px; }
+  .card { padding: 22px 0 26px; border-bottom: 1px solid var(--line); }
+  .src { color: var(--dim); font-size: 12px; margin: 0 0 6px; }
+  .src .low { color: var(--warn); }
+  .title { font: 600 18px/1.35 var(--serif); margin: 0 0 12px; }
+  .check { font-size: 13px; color: var(--dim); margin: 0 0 14px; }
+  .check b { color: var(--text); font-weight: 500; }
+
+  .draft { padding: 12px 0 10px; border-top: 1px solid var(--line); }
+  .lbl { font-size: 12px; color: var(--dim); }
+  textarea { display: block; width: 100%; margin: 4px 0 6px; padding: 0; resize: none; overflow: hidden;
+    border: 0; background: transparent; color: var(--text); font: 17px/1.5 var(--serif); }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .copy { font-size: 13px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
+  .copy:hover { border-color: var(--dim); }
+  .copy.done { border-color: var(--accent); color: var(--accent); }
+  .count { font-size: 12px; color: var(--dim); }
+  .count.over { color: var(--warn); }
+  .foot { display: flex; gap: 18px; margin-top: 12px; }
+  .foot a { color: var(--dim); font-size: 13px; }
+  .foot a:hover, .foot button:hover { color: var(--text); }
+  .foot button { color: var(--dim); font-size: 13px; }
+  .empty { color: var(--dim); padding: 70px 0; }
+
+  .login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .login form { width: 100%; max-width: 300px; display: flex; flex-direction: column; gap: 12px; }
+  .login input { font: inherit; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); }
+  .login .msg { color: var(--warn); font-size: 13px; min-height: 18px; }
+</style>
+</head>
+<body>
+
+<div class="login hidden" id="login">
+  <form id="loginForm" autocomplete="off">
+    <h1>tweet desk</h1>
+    <input id="token" type="password" placeholder="token" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="token">
+    <button class="run" id="loginBtn" type="submit">enter</button>
+    <div class="msg" id="loginMsg" role="alert"></div>
+  </form>
+</div>
+
+<div class="wrap hidden" id="desk">
+  <header>
+    <h1>tweet desk</h1>
+    <div class="spacer"></div>
+    <button class="link" id="clear">clear all</button>
+    <button class="link" id="logout">log out</button>
+    <button class="run" id="run">Run</button>
+  </header>
+  <p class="status" id="status" aria-live="polite">ready</p>
+  <p class="notes" id="notes"></p>
+  <div id="feed"></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const FEED_MAX = 60, SEEN_MAX = 1500;
+const LABELS = { a: "news", b: "story", c: "question", t: "take" };
+let feed = [], seen = [], running = false, message = "", isErr = false, notes = [], timer = null, t0 = 0;
+
+function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } }
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else e.setAttribute(k, v);
+  }
+  kids.flat().forEach((c) => e.append(c));
+  return e;
+}
+
+// older saved tweets were plain strings: first was news, second was a take
+function fixOld(s) {
+  s.tweets = (s.tweets || []).map((t, i) => (typeof t === "string" ? [i === 0 ? "a" : "t", t] : t));
+  return s;
+}
+
+function fit(ta) {
+  ta.style.height = "auto";
+  ta.style.height = ta.scrollHeight + "px";
+}
+
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = el("textarea", { style: "position:fixed;opacity:0" });
+    ta.value = text; document.body.append(ta); ta.select();
+    try { document.execCommand("copy"); } catch (_) {}
+    ta.remove();
+  }
+  btn.textContent = "copied"; btn.classList.add("done");
+  setTimeout(() => { btn.textContent = "copy"; btn.classList.remove("done"); }, 1200);
+}
+
+function draft(s, i) {
+  const [key, text] = s.tweets[i];
+  const ta = el("textarea", { rows: "2", spellcheck: "false", "aria-label": LABELS[key] + " draft" });
+  ta.value = text;
+  const count = el("span", { class: "count" });
+  const btn = el("button", { class: "copy", text: "copy" });
+  const update = () => { count.textContent = ta.value.length + "/280"; count.className = "count" + (ta.value.length > 280 ? " over" : ""); };
+  ta.addEventListener("input", () => {
+    s.tweets[i][1] = ta.value; store("td_feed", feed); fit(ta); update();
+  });
+  btn.addEventListener("click", () => copyText(ta.value, btn));
+  update();
+  return el("div", { class: "draft" }, el("div", { class: "lbl", text: LABELS[key] || key }), ta, el("div", { class: "row" }, btn, count));
+}
+
+function card(s) {
+  const conf = s.confidence || "?";
+  const src = el("p", { class: "src" },
+    `r/${s.sub} · ${s.comments} comments · ${s.age_h}h old · ${s.news_hits ?? "?"} news articles · confidence `,
+    el("span", { class: conf === "low" ? "low" : "", text: conf }));
+  const dismiss = el("button", { text: "dismiss" });
+  dismiss.addEventListener("click", () => {
+    feed = feed.filter((x) => x.id !== s.id); store("td_feed", feed); render();
+  });
+  return el("article", { class: "card" },
+    src,
+    el("h2", { class: "title", text: s.title }),
+    s.check ? el("p", { class: "check" }, el("b", { text: "check first: " }), s.check) : "",
+    s.tweets.map((_, i) => draft(s, i)),
+    el("div", { class: "foot" },
+      el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer", text: "open thread to verify" }),
+      dismiss));
+}
+
+function render() {
+  const run = $("#run");
+  run.disabled = running;
+  run.textContent = running ? "Running..." : (feed.length ? "Refresh" : "Run");
+
+  const st = $("#status");
+  st.className = "status" + (isErr ? " err" : "");
+  if (running) {
+    const secs = Math.floor((Date.now() - t0) / 1000);
+    st.textContent = `reading reddit, then asking gemini. ${secs}s, up to a minute`;
+  } else {
+    st.textContent = message || "ready";
+  }
+  $("#notes").textContent = notes.join(" | ");
+
+  const box = $("#feed");
+  box.textContent = "";
+  if (!feed.length) {
+    box.append(el("p", { class: "empty", text: running ? "" : "nothing here yet. press Run." }));
+    return;
+  }
+  let last = null;
+  feed.forEach((s) => {
+    if (s.batch !== last) {
+      last = s.batch;
+      box.append(el("div", { class: "batch", text: s.batch || "" }));
+    }
+    box.append(card(s));
+  });
+  box.querySelectorAll("textarea").forEach(fit);
+}
+
+function showLogin(msg) {
+  $("#desk").classList.add("hidden");
+  $("#login").classList.remove("hidden");
+  $("#loginMsg").textContent = msg || "";
+  $("#token").value = "";
+  $("#token").focus();
+}
+
+function showDesk() {
+  $("#login").classList.add("hidden");
+  $("#desk").classList.remove("hidden");
+  feed = load("td_feed", []).map(fixOld); seen = load("td_seen", []);
+  render();
+}
+
+async function run() {
+  if (running) return;
+  running = true; message = ""; isErr = false; notes = []; t0 = Date.now();
+  timer = setInterval(render, 1000);
+  render();
+  try {
+    const r = await fetch("/api/run", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seen }),
+    });
+    if (r.status === 401) { showLogin("session expired, enter token again"); return; }
+    let data = null;
+    try { data = await r.json(); } catch (_) {}
+    notes = (data && data.notes) || [];
+    if (!r.ok || !data) {
+      isErr = true;
+      message = (data && data.error) || `server error ${r.status}, probably a timeout. nothing was lost, press Refresh`;
+    } else {
+      const stories = data.stories || [];
+      const batch = new Date().toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      stories.forEach((s) => { s.batch = batch; });
+      const ids = new Set(stories.map((s) => s.id));
+      feed = stories.concat(feed.filter((x) => !ids.has(x.id))).slice(0, FEED_MAX);
+      seen = Array.from(new Set(seen.concat(data.candidate_ids || []))).slice(-SEEN_MAX);
+      store("td_feed", feed); store("td_seen", seen);
+      message = data.message || "";
+    }
+  } catch (e) {
+    isErr = true; message = "network error, press Refresh";
+  } finally {
+    running = false; clearInterval(timer);
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("#loginBtn"), token = $("#token").value;
+  if (!token) return;
+  btn.disabled = true; $("#loginMsg").textContent = "";
+  try {
+    const r = await fetch("/api/auth", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }),
+    });
+    if (r.ok) { $("#token").value = ""; showDesk(); }
+    else {
+      let d = {}; try { d = await r.json(); } catch (_) {}
+      $("#loginMsg").textContent = d.error || "wrong token";
+      $("#token").value = "";
+    }
+  } catch (_) { $("#loginMsg").textContent = "network error"; }
+  btn.disabled = false;
+});
+
+$("#run").addEventListener("click", run);
+$("#clear").addEventListener("click", () => {
+  if (!feed.length || !confirm("remove all tweets from the desk?")) return;
+  feed = []; store("td_feed", feed); message = "cleared"; render();
+});
+$("#logout").addEventListener("click", async () => {
+  try { await fetch("/api/auth", { method: "DELETE" }); } catch (_) {}
+  showLogin();
+});
+
+(async () => {
+  try {
+    const r = await fetch("/api/auth");
+    if (r.ok) showDesk(); else showLogin();
+  } catch (_) { showLogin("can't reach the server"); }
+})();
+</script>
+</body>
+</html>
